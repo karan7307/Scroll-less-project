@@ -1,0 +1,9 @@
+
+> scrollless-backend@1.0.0 dev
+> node --watch src/server.js
+
+(node:15652) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+Azure SQL not configured in backend/.env. Using persistent local SQLite database (scrollless.db).
+Database initialized successfully; core catalog verified.
+ScrollLess API listening on http://localhost:4000

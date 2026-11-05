@@ -1,0 +1,15 @@
+{
+  "name": "scrollless-desktop-agent",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "electron ."
+  },
+  "main": "main.js",
+  "dependencies": {
+    "active-win": "^8.2.1",
+    "dotenv": "^16.4.7",
+    "electron": "^33.2.1"
+  }
+}
