@@ -45,7 +45,7 @@ ScrollLess is an intelligent digital-wellbeing platform designed to help student
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- Node.js 20+ and npm
+- Node.js 22.13+ and npm (the local SQLite adapter uses `node:sqlite`)
 - (Optional) Microsoft Azure SQL Database connection string (or use the built-in, zero-config persistent SQLite fallback `scrollless.db`)
 
 ### 1. Start the Backend API (Port 4000)
@@ -72,19 +72,26 @@ npm install
 npm run dev
 ```
 Open **`http://localhost:5173`** in your browser.
+The theme selector defaults to **System** (follows the device appearance); choose **Light** or **Dark** to override it. Your choice is saved in this browser.
+
+For containerized setup, production configuration, Azure SQL, backups, and deployment checks, follow the [deployment guide](DEPLOYMENT.md).
 
 ---
 
 ## ⚡ Fast-Pass Evaluation Demo (No Typing Required)
 On the Landing Page or Login screen, click **"Instant Demo Fast-Pass (Alex Chen)"**:
 - Immediately logs you in with 7 days of realistic pre-seeded student usage data, focus sessions, study goals, notifications, and security audit logs!
-- Explore the interactive workspaces:
+- Explore all 10 interactive workspaces:
   1. **Overview / Dashboard**: Real-time Focus Score (0-100), 7-day screen time area chart, top distracting apps donut, active intervention warning.
   2. **Usage Details**: Granular application breakdown with category filters, search box, and CSV data export.
   3. **Focus Mode**: Zen Pomodoro circular timer with synthesized ambient focus audio (Rain noise, 6Hz Theta binaural beats) and adherence logging.
   4. **Study Goals**: Daily study target slider, 7-day streak calendar, and achievement badges.
   5. **Analytics**: Weekly trend charts, category distributions, productive vs distraction ratios, and heuristic insights.
   6. **Reminder Settings**: Threshold managers per application, quiet hours toggle, and soft intervention sound tests.
+  7. **Cloud Security Center**: Security health score (98/100 A+), RBAC role switcher (`Student`, `Admin`, `Auditor`), live audit logs explorer, and GDPR archive download.
+  8. **System Design Hub**: Interactive architecture diagram, rule engine playground with sliders, batching network savings math, and real-time process telemetry.
+  9. **Database (DBMS) Hub**: Interactive 3NF ERD entity inspector, normalization guide, indexing comparisons, and live read-only SQL query console.
+  10. **Azure DP-900 Hub**: Complete DP-900 module mapping, Azure Blob Storage tiering, and university cohort cloud cost estimator.
 
 ---
 

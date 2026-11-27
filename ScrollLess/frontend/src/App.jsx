@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useMemo, useCallback } from "react";
+import React, { useEffect, useLayoutEffect, useState, useMemo, useCallback } from "react";
 import {
   Activity,
   LayoutDashboard,
@@ -6,6 +6,7 @@ import {
   Target,
   TrendingUp,
   Settings2,
+  ShieldCheck,
   LogOut,
   Bell,
   Play,
@@ -17,17 +18,27 @@ import {
 } from "lucide-react";
 
 import { LandingPage } from "./components/LandingPage.jsx";
+import { ThemeSelector } from "./components/ThemeSelector.jsx";
 import { Dashboard } from "./components/Dashboard.jsx";
 import { UsageDetails } from "./components/UsageDetails.jsx";
 import { FocusMode } from "./components/FocusMode.jsx";
 import { StudyGoals } from "./components/StudyGoals.jsx";
 import { AnalyticsView } from "./components/AnalyticsView.jsx";
 import { ReminderSettings } from "./components/ReminderSettings.jsx";
+import { CloudSecurityCenter } from "./components/CloudSecurityCenter.jsx";
+import { SystemDesignHub } from "./components/SystemDesignHub.jsx";
+import { DbmsHub } from "./components/DbmsHub.jsx";
+import { Dp900Hub } from "./components/Dp900Hub.jsx";
 import { InterventionModal } from "./components/InterventionModal.jsx";
 import { ActivitySimulatorModal } from "./components/ActivitySimulatorModal.jsx";
 import { playChime, playAlert } from "./sound.js";
 
-const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
+const API = import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? "http://localhost:4000/api" : "/api");
+const DEMO_FEATURES_ENABLED = import.meta.env.VITE_ENABLE_DEMO_FEATURES === "true" ||
+  (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_FEATURES !== "false");
+const THEME_STORAGE_KEY = "scrollless_theme";
+const isThemePreference = (value) => ["system", "light", "dark"].includes(value);
 
 async function apiRequest(path, options = {}) {
   const token = localStorage.getItem("scrollless_token");
@@ -49,6 +60,31 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [page, setPage] = useState("Overview");
   const [viewLanding, setViewLanding] = useState(false);
+  const [themePreference, setThemePreference] = useState(() => {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemePreference(savedTheme) ? savedTheme : "system";
+  });
+  const [systemTheme, setSystemTheme] = useState(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+  );
+  const activeTheme = themePreference === "system" ? systemTheme : themePreference;
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = (event) => setSystemTheme(event.matches ? "dark" : "light");
+    mediaQuery.addEventListener("change", updateSystemTheme);
+    return () => mediaQuery.removeEventListener("change", updateSystemTheme);
+  }, []);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.style.colorScheme = activeTheme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      activeTheme === "dark" ? "#070a12" : "#f5f7fb"
+    );
+    localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+  }, [activeTheme, themePreference]);
 
   // Core Data States
   const [today, setToday] = useState({ apps: [], total_seconds: 0 });
@@ -297,12 +333,12 @@ export default function App() {
 
   // Navigation Items
   const navigationItems = [
-    { name: "Overview", icon: LayoutDashboard },
-    { name: "Usage Details", icon: Activity },
-    { name: "Focus Mode", icon: Timer, hasActive: Boolean(focus) },
-    { name: "Study Goals", icon: Target },
-    { name: "Analytics", icon: TrendingUp },
-    { name: "Reminder Settings", icon: Settings2 }
+    { name: "Overview", icon: LayoutDashboard, category: "WORKSPACE" },
+    { name: "Usage Details", icon: Activity, category: "WORKSPACE" },
+    { name: "Focus Mode", icon: Timer, category: "WORKSPACE", hasActive: Boolean(focus) },
+    { name: "Study Goals", icon: Target, category: "WORKSPACE" },
+    { name: "Analytics", icon: TrendingUp, category: "WORKSPACE" },
+    { name: "Reminder Settings", icon: Settings2, category: "WORKSPACE" }
   ];
 
   // If not logged in or landing mode requested, show LandingPage
@@ -311,6 +347,9 @@ export default function App() {
       <LandingPage
         onAuth={handleAuth}
         onDemoLogin={handleDemoLogin}
+        demoEnabled={DEMO_FEATURES_ENABLED}
+        themePreference={themePreference}
+        onThemeChange={setThemePreference}
       />
     );
   }
@@ -338,17 +377,20 @@ export default function App() {
 
         <nav className="side-nav">
           <div className="nav-group-label">WORKSPACE</div>
-          {navigationItems.map(({ name, icon: Icon, hasActive }) => (
-            <button
-              key={name}
-              className={`nav-item ${page === name ? "active" : ""}`}
-              onClick={() => setPage(name)}
-            >
-              <Icon size={17} />
-              <span>{name}</span>
-              {hasActive && <i className="live-pulse-dot" />}
-            </button>
-          ))}
+          {navigationItems
+            .filter((n) => n.category === "WORKSPACE")
+            .map(({ name, icon: Icon, hasActive }) => (
+              <button
+                key={name}
+                className={`nav-item ${page === name ? "active" : ""}`}
+                onClick={() => setPage(name)}
+              >
+                <Icon size={17} />
+                <span>{name}</span>
+                {hasActive && <i className="live-pulse-dot" />}
+              </button>
+            ))}
+
         </nav>
 
         {/* Sidebar Bottom Cards */}
@@ -396,6 +438,8 @@ export default function App() {
             >
               <Zap size={14} className="text-cyan" /> Simulator
             </button>
+
+            <ThemeSelector value={themePreference} onChange={setThemePreference} />
 
             <span className="system-status-indicator">
               <span className="green-dot" /> Azure SQL &amp; Security Active
@@ -490,9 +534,36 @@ export default function App() {
           />
         )}
 
+        {page === "Cloud Security" && (
+          <CloudSecurityCenter
+            user={user}
+            auditLogs={auditLogs}
+            onSwitchRole={handleSwitchRole}
+            allowRoleSwitch={DEMO_FEATURES_ENABLED}
+            onExportData={handleExportData}
+            onDeleteAccount={handleDeleteAccount}
+            onRefreshLogs={loadData}
+          />
+        )}
+
+        {page === "System Design" && (
+          <SystemDesignHub />
+        )}
+
+        {page === "Database (DBMS)" && (
+          <DbmsHub enableQueryConsole={DEMO_FEATURES_ENABLED} />
+        )}
+
+        {page === "Azure DP-900" && (
+          <Dp900Hub />
+        )}
+
         {/* Footer */}
         <footer className="app-footer">
           <span>© 2026 ScrollLess Smart Screen-Time System</span>
+          <span className="footer-spec">
+            <ShieldCheck size={14} className="text-emerald" /> Cloud Security • 3NF RDBMS • Azure DP-900 Architecture
+          </span>
           <button className="refresh-link" onClick={loadData}>
             Sync Database ↻
           </button>

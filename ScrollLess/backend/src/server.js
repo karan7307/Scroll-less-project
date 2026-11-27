@@ -10,6 +10,8 @@ import { requireAuth } from "./middleware.js";
 import { seedDemoData } from "./localDb.js";
 
 const app = express();
+const demoFeaturesEnabled = process.env.ENABLE_DEMO_FEATURES === "true" ||
+  (process.env.NODE_ENV !== "production" && process.env.ENABLE_DEMO_FEATURES !== "false");
 
 // Cloud Security: Helmet configuration for hardened HTTP headers
 app.use(helmet({
@@ -21,10 +23,14 @@ app.use(helmet({
 const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
   .split(",")
   .map(x => x.trim());
+const vercelOrigins = [
+  process.env.VERCEL_URL,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL
+].filter(Boolean).map(url => `https://${url}`);
 
 app.use(cors({
   origin: (origin, callback) => {
-    if (!origin || allowedOrigins.includes(origin) || origin.startsWith("http://localhost:")) {
+    if (!origin || allowedOrigins.includes(origin) || vercelOrigins.includes(origin) || origin.startsWith("http://localhost:")) {
       return callback(null, true);
     }
     callback(new Error("CORS policy violation: Unauthorized origin"));
@@ -77,6 +83,9 @@ const tokenFor = user => jwt.sign(
   { expiresIn: "7d" }
 );
 
+let databaseReady = false;
+let initialization;
+
 // Cloud Security: Centralized Audit Logging
 async function logAudit(pool, userId, action, metadata) {
   try {
@@ -118,21 +127,30 @@ async function seedApps(pool) {
 }
 
 async function init() {
-  try {
-    const pool = await getPool();
-    await seedApps(pool);
-    console.log("Database initialized successfully; core catalog verified.");
-  } catch (e) {
-    console.error("Startup database check failed:", e.message);
+  if (process.env.NODE_ENV === "production" && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
+    throw new Error("Production requires a JWT_SECRET of at least 32 characters.");
   }
+  const pool = await getPool();
+  await seedApps(pool);
+  databaseReady = true;
+  console.log("Database initialized successfully; core catalog verified.");
 }
-init();
+
+export function initialize() {
+  if (!initialization) {
+    initialization = init().catch((err) => {
+      initialization = undefined;
+      throw err;
+    });
+  }
+  return initialization;
+}
 
 // --- 1. HEALTH & METRICS (DP-900 / SYSTEM DESIGN) ---
 
 app.get("/api/health", (req, res) => {
-  res.json({
-    status: "ok",
+  res.status(databaseReady ? 200 : 503).json({
+    status: databaseReady ? "ok" : "starting",
     service: "ScrollLess API",
     version: "2.0-Enterprise",
     timestamp: new Date().toISOString()
@@ -214,6 +232,9 @@ app.post("/api/auth/login", asyncRoute(async (req, res) => {
   if (!validEmail(email) || typeof password !== "string") {
     return res.status(400).json({ error: "Enter a valid email and password." });
   }
+  if (!demoFeaturesEnabled && email.toLowerCase() === "alex.chen@scrollless.io") {
+    return res.status(401).json({ error: "Email or password is incorrect." });
+  }
 
   const pool = await getPool();
   const result = await pool.request()
@@ -236,6 +257,10 @@ app.post("/api/auth/login", asyncRoute(async (req, res) => {
 
 // Instant Demo Login (Alex Chen) - 1-Click evaluation fast pass
 app.post("/api/auth/demo", asyncRoute(async (req, res) => {
+  if (!demoFeaturesEnabled) {
+    return res.status(404).json({ error: "Demo login is disabled." });
+  }
+
   const pool = await getPool();
   const demoEmail = "alex.chen@scrollless.io";
   
@@ -293,6 +318,10 @@ app.get("/api/auth/me", asyncRoute(async (req, res) => {
 
 // Cloud Security: RBAC Role Switcher (Student, Admin, Auditor)
 app.put("/api/auth/role", asyncRoute(async (req, res) => {
+  if (!demoFeaturesEnabled) {
+    return res.status(403).json({ error: "Self-service role changes are disabled." });
+  }
+
   const { role } = req.body || {};
   if (!["student", "admin", "auditor"].includes(role)) {
     return res.status(400).json({ error: "Role must be 'student', 'admin', or 'auditor'." });
@@ -690,6 +719,10 @@ app.delete("/api/notifications", asyncRoute(async (req, res) => {
 // --- 10. INTERACTIVE DBMS SQL QUERY CONSOLE ---
 
 app.post("/api/db/query", asyncRoute(async (req, res) => {
+  if (!demoFeaturesEnabled) {
+    return res.status(404).json({ error: "The SQL query console is disabled." });
+  }
+
   const { sql: sqlQuery } = req.body || {};
   if (!sqlQuery || typeof sqlQuery !== "string") {
     return res.status(400).json({ error: "SQL query string is required." });
@@ -733,9 +766,17 @@ app.use((err, req, res, next) => {
 });
 
 const port = Number(process.env.PORT || 4000);
-if (process.env.NODE_ENV !== "test") {
-  app.listen(port, () => {
-    console.log(`ScrollLess API listening on http://localhost:${port}`);
-  });
+const host = process.env.HOST || "0.0.0.0";
+if (process.env.NODE_ENV !== "test" && process.env.VERCEL !== "1") {
+  initialize()
+    .then(() => {
+      app.listen(port, host, () => {
+        console.log(`ScrollLess API listening on http://${host}:${port}`);
+      });
+    })
+    .catch((err) => {
+      console.error("Startup failed:", err);
+      process.exitCode = 1;
+    });
 }
 export { app };

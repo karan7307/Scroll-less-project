@@ -20,6 +20,7 @@ export function CloudSecurityCenter({
   user,
   auditLogs = [],
   onSwitchRole,
+  allowRoleSwitch = false,
   onExportData,
   onDeleteAccount,
   onRefreshLogs
@@ -106,25 +107,31 @@ export function CloudSecurityCenter({
             <UserCheck size={18} />
             <strong>Role-Based Access Control (RBAC)</strong>
           </div>
-          <p className="muted-sm">Demonstrate how authorization scopes change across user tiers:</p>
-          <div className="role-btn-group">
-            {["student", "admin", "auditor"].map((r) => (
-              <button
-                key={r}
-                className={`role-btn ${selectedRole === r ? "active" : ""}`}
-                onClick={() => handleRoleChange(r)}
-                disabled={switchingRole}
-              >
-                {r.charAt(0).toUpperCase() + r.slice(1)}
-              </button>
-            ))}
-          </div>
-          <small className="role-desc">
-            Active permissions:{" "}
-            {selectedRole === "student" && "Standard student dashboard, personal session logging & goals."}
-            {selectedRole === "admin" && "Full administrative permissions, system design metrics, all tenant logs."}
-            {selectedRole === "auditor" && "Read-only compliance audit trail across all user security events."}
-          </small>
+          {allowRoleSwitch ? (
+            <>
+              <p className="muted-sm">Demonstrate how authorization scopes change across user tiers:</p>
+              <div className="role-btn-group">
+                {["student", "admin", "auditor"].map((r) => (
+                  <button
+                    key={r}
+                    className={`role-btn ${selectedRole === r ? "active" : ""}`}
+                    onClick={() => handleRoleChange(r)}
+                    disabled={switchingRole}
+                  >
+                    {r.charAt(0).toUpperCase() + r.slice(1)}
+                  </button>
+                ))}
+              </div>
+              <small className="role-desc">
+                Active permissions:{" "}
+                {selectedRole === "student" && "Standard student dashboard, personal session logging & goals."}
+                {selectedRole === "admin" && "Full administrative permissions, system design metrics, all tenant logs."}
+                {selectedRole === "auditor" && "Read-only compliance audit trail across all user security events."}
+              </small>
+            </>
+          ) : (
+            <p className="muted-sm">Role changes are managed by server policy; self-service role changes are disabled.</p>
+          )}
         </div>
       </section>
 

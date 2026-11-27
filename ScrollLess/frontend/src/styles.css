@@ -1,6 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 :root {
+  color-scheme: dark;
   --font-main: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
@@ -3039,6 +3040,232 @@ button:disabled {
 .text-cyan { color: var(--accent-cyan); }
 .text-amber { color: var(--accent-amber); }
 .text-pink { color: var(--accent-rose); }
+
+/* Theme picker */
+.theme-selector {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 10px;
+  color: var(--text-secondary);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+}
+
+.theme-selector select {
+  max-width: 76px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.theme-selector option {
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+/* Light palette and contrast corrections for legacy fixed-color accents. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg-darkest: #f3f6fb;
+  --bg-darker: #ffffff;
+  --bg-card: #ffffff;
+  --bg-card-hover: #f6f8fc;
+  --bg-elevated: #e9eef7;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-medium: rgba(15, 23, 42, 0.15);
+  --border-accent: rgba(79, 70, 229, 0.38);
+  --text-primary: #111827;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --accent-indigo: #4f46e5;
+  --accent-purple: #6d28d9;
+  --accent-cyan: #0e7490;
+  --accent-emerald: #047857;
+  --accent-amber: #b45309;
+  --accent-rose: #be123c;
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.12);
+  --shadow-glow: 0 0 35px rgba(79, 70, 229, 0.12);
+}
+
+:root[data-theme="light"] .app-shell {
+  background: radial-gradient(circle at 15% 15%, #e8edff 0%, var(--bg-darkest) 48%);
+}
+
+:root[data-theme="light"] .landing-container {
+  background: radial-gradient(ellipse at 50% -10%, #e6eaff 0%, var(--bg-darkest) 60%);
+}
+
+:root[data-theme="light"] .sidebar {
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .brand-name,
+:root[data-theme="light"] .crumb-active,
+:root[data-theme="light"] .user-text-meta strong,
+:root[data-theme="light"] .panel-head h3,
+:root[data-theme="light"] .stat-card strong,
+:root[data-theme="light"] .alert-content strong,
+:root[data-theme="light"] .goal-big b,
+:root[data-theme="light"] .table-row-modern,
+:root[data-theme="light"] .audit-row,
+:root[data-theme="light"] .timer-digits,
+:root[data-theme="light"] .hour-preset-btn strong,
+:root[data-theme="light"] .sec-pillar-card h3,
+:root[data-theme="light"] .sec-pillar-card h4,
+:root[data-theme="light"] .arch-node strong,
+:root[data-theme="light"] .table-header-info h4,
+:root[data-theme="light"] .norm-step strong,
+:root[data-theme="light"] .concept-card h4,
+:root[data-theme="light"] .tier-card h4,
+:root[data-theme="light"] .integration-card h4,
+:root[data-theme="light"] .est-row.total,
+:root[data-theme="light"] .intervention-message,
+:root[data-theme="light"] .preset-head strong,
+:root[data-theme="light"] .pillar-card h3,
+:root[data-theme="light"] .hero-title,
+:root[data-theme="light"] .stat-num {
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .nav-item:hover,
+:root[data-theme="light"] .notif-bell-btn:hover,
+:root[data-theme="light"] .landing-toggle-btn:hover,
+:root[data-theme="light"] .template-btn:hover {
+  color: var(--text-primary);
+}
+
+:root[data-theme="light"] .nav-item.active,
+:root[data-theme="light"] .erd-pill-btn.active,
+:root[data-theme="light"] .action-pill,
+:root[data-theme="light"] .demo-pill-btn {
+  color: #3730a3;
+}
+
+:root[data-theme="light"] .nav-item.hub-item.active,
+:root[data-theme="light"] .cat-work,
+:root[data-theme="light"] .badge-cyan,
+:root[data-theme="light"] .action-pill-btn,
+:root[data-theme="light"] .version-pill,
+:root[data-theme="light"] .demo-btn-large {
+  color: var(--accent-cyan);
+}
+
+:root[data-theme="light"] .role-tag-pill,
+:root[data-theme="light"] .cat-study,
+:root[data-theme="light"] .badge-slate,
+:root[data-theme="light"] .stat-icon.purple,
+:root[data-theme="light"] .node-icon.purple,
+:root[data-theme="light"] .sec-pillar-icon.purple,
+:root[data-theme="light"] .concept-icon.purple,
+:root[data-theme="light"] .int-icon.purple,
+:root[data-theme="light"] .pillar-icon.purple,
+:root[data-theme="light"] .badge-icon.silver,
+:root[data-theme="light"] .action-pill,
+:root[data-theme="light"] .role-code,
+:root[data-theme="light"] .rule-code,
+:root[data-theme="light"] .key-pill.fk,
+:root[data-theme="light"] .index-code-block code {
+  color: var(--accent-indigo);
+}
+
+:root[data-theme="light"] .cat-entertainment,
+:root[data-theme="light"] .badge-warning,
+:root[data-theme="light"] .alert-icon-box,
+:root[data-theme="light"] .reward-icon,
+:root[data-theme="light"] .streak-badge-flame,
+:root[data-theme="light"] .badge-icon.gold,
+:root[data-theme="light"] .node-icon.amber,
+:root[data-theme="light"] .sec-pillar-icon.amber,
+:root[data-theme="light"] .concept-icon.amber,
+:root[data-theme="light"] .pillar-icon.amber,
+:root[data-theme="light"] .key-pill.pk,
+:root[data-theme="light"] .pk-badge,
+:root[data-theme="light"] .alert-mock-header,
+:root[data-theme="light"] .eval-status-banner.alert {
+  color: var(--accent-amber);
+}
+
+:root[data-theme="light"] .cat-social,
+:root[data-theme="light"] .danger-btn,
+:root[data-theme="light"] .error-banner,
+:root[data-theme="light"] .tier-card.hot .tier-badge {
+  color: var(--accent-rose);
+}
+
+:root[data-theme="light"] .badge-normal,
+:root[data-theme="light"] .badge-success,
+:root[data-theme="light"] .streak-day-box.done,
+:root[data-theme="light"] .sim-result.success,
+:root[data-theme="light"] .eval-status-banner.pass,
+:root[data-theme="light"] .key-pill.uq,
+:root[data-theme="light"] .sec-pillar-icon.mint,
+:root[data-theme="light"] .sec-pillar-icon.emerald,
+:root[data-theme="light"] .concept-icon.mint,
+:root[data-theme="light"] .int-icon.mint,
+:root[data-theme="light"] .pillar-icon.emerald {
+  color: var(--accent-emerald);
+}
+
+:root[data-theme="light"] .sim-card-header,
+:root[data-theme="light"] .sim-result.warning,
+:root[data-theme="light"] .eval-status-banner p,
+:root[data-theme="light"] .sim-result p,
+:root[data-theme="light"] .table-row-modern,
+:root[data-theme="light"] .audit-row,
+:root[data-theme="light"] .duration-cell,
+:root[data-theme="light"] .ambient-chip,
+:root[data-theme="light"] .badge-icon.bronze,
+:root[data-theme="light"] .form-group label,
+:root[data-theme="light"] .form-group-checkbox,
+:root[data-theme="light"] .batch-row,
+:root[data-theme="light"] .erd-pill-btn,
+:root[data-theme="light"] .template-btn,
+:root[data-theme="light"] .result-table td,
+:root[data-theme="light"] .pillar-list li,
+:root[data-theme="light"] .auth-form label,
+:root[data-theme="light"] .trust-row,
+:root[data-theme="light"] .landing-toggle-btn,
+:root[data-theme="light"] .hero-subtext,
+:root[data-theme="light"] .tech-badge,
+:root[data-theme="light"] .mock-btn,
+:root[data-theme="light"] .alert-mockup p,
+:root[data-theme="light"] .ambient-chip.active {
+  color: var(--text-secondary);
+}
+
+:root[data-theme="light"] .nav-item:hover,
+:root[data-theme="light"] .notif-bell-btn:hover,
+:root[data-theme="light"] .landing-toggle-btn,
+:root[data-theme="light"] .landing-toggle-btn:hover,
+:root[data-theme="light"] .system-status-indicator {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .hero-title em {
+  background-image: linear-gradient(135deg, #4f46e5, #0369a1);
+}
+
+:root[data-theme="light"] .hero-preview-card,
+:root[data-theme="light"] .landing-auth-box {
+  box-shadow: 0 18px 48px rgba(15, 23, 42, 0.1);
+}
+
+:root[data-theme="light"] .search-box input,
+:root[data-theme="light"] .form-group select,
+:root[data-theme="light"] .form-group input[type="text"],
+:root[data-theme="light"] .form-group input[type="number"],
+:root[data-theme="light"] .input-wrap input,
+:root[data-theme="light"] .sql-input-box textarea {
+  color: var(--text-primary);
+}
 
 /* Animations */
 @keyframes popIn {

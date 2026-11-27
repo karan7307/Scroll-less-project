@@ -12,7 +12,7 @@ import {
   ArrowRight
 } from "lucide-react";
 
-export function DbmsHub() {
+export function DbmsHub({ enableQueryConsole = false }) {
   const [activeTable, setActiveTable] = useState("usage_sessions");
   const [sqlInput, setSqlInput] = useState("SELECT * FROM applications ORDER BY category, app_name;");
   const [queryResult, setQueryResult] = useState(null);
@@ -159,7 +159,8 @@ export function DbmsHub() {
           <span className="eyebrow">RELATIONAL DATABASE MANAGEMENT SYSTEM</span>
           <h1>Database Architecture &amp; 3NF Schema Hub</h1>
           <p className="muted">
-            Explore Third Normal Form (3NF) relational design, primary/foreign keys, B-tree covering indexes, and an interactive SQL query console.
+            Explore Third Normal Form (3NF) relational design, primary/foreign keys, and B-tree covering indexes.
+            {enableQueryConsole ? " The interactive SQL query console is enabled in demo mode." : ""}
           </p>
         </div>
       </div>
@@ -294,8 +295,8 @@ INCLUDE (duration_seconds, app_id);`}
         </div>
       </section>
 
-      {/* Interactive SQL Query Console */}
-      <section className="panel sql-console-panel">
+      {enableQueryConsole && (
+        <section className="panel sql-console-panel">
         <div className="panel-head">
           <div>
             <h3>Interactive SQL Query Console</h3>
@@ -383,7 +384,8 @@ INCLUDE (duration_seconds, app_id);`}
             )}
           </div>
         )}
-      </section>
+        </section>
+      )}
     </div>
   );
 }

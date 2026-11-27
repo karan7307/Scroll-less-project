@@ -22,8 +22,15 @@ import {
   Layers,
   Award
 } from "lucide-react";
+import { ThemeSelector } from "./ThemeSelector.jsx";
 
-export function LandingPage({ onAuth, onDemoLogin }) {
+export function LandingPage({
+  onAuth,
+  onDemoLogin,
+  demoEnabled = false,
+  themePreference,
+  onThemeChange
+}) {
   const [authMode, setAuthMode] = useState("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -57,9 +64,12 @@ export function LandingPage({ onAuth, onDemoLogin }) {
           <span className="version-pill">v2.0 DP-900 & Cloud Security</span>
         </div>
         <div className="nav-actions">
-          <button className="demo-pill-btn" onClick={onDemoLogin} disabled={busy}>
-            <Zap size={15} /> Instant Demo Fast-Pass (Alex Chen)
-          </button>
+          {demoEnabled && (
+            <button className="demo-pill-btn" onClick={onDemoLogin} disabled={busy}>
+              <Zap size={15} /> Instant Demo Fast-Pass (Alex Chen)
+            </button>
+          )}
+          <ThemeSelector value={themePreference} onChange={onThemeChange} />
           <a href="#auth-section" className="secondary-btn compact">
             Sign In / Register
           </a>
@@ -83,9 +93,11 @@ export function LandingPage({ onAuth, onDemoLogin }) {
           </p>
 
           <div className="hero-cta-group">
-            <button className="primary-btn hero-btn" onClick={onDemoLogin} disabled={busy}>
-              <Zap size={18} /> Launch Live Demo as Alex Chen <ArrowRight size={18} />
-            </button>
+            {demoEnabled && (
+              <button className="primary-btn hero-btn" onClick={onDemoLogin} disabled={busy}>
+                <Zap size={18} /> Launch Live Demo as Alex Chen <ArrowRight size={18} />
+              </button>
+            )}
             <a href="#pillars" className="secondary-btn hero-btn">
               Explore Architecture &amp; DBMS
             </a>
@@ -294,13 +306,16 @@ export function LandingPage({ onAuth, onDemoLogin }) {
             </button>
           </form>
 
-          <div className="fast-pass-divider">
-            <span>OR EVALUATE INSTANTLY</span>
-          </div>
-
-          <button className="demo-btn-large" onClick={onDemoLogin} disabled={busy}>
-            <Zap size={18} /> Instant Demo Access (Preloaded 7-Day Student Data)
-          </button>
+          {demoEnabled && (
+            <>
+              <div className="fast-pass-divider">
+                <span>OR EVALUATE INSTANTLY</span>
+              </div>
+              <button className="demo-btn-large" onClick={onDemoLogin} disabled={busy}>
+                <Zap size={18} /> Instant Demo Access (Preloaded 7-Day Student Data)
+              </button>
+            </>
+          )}
 
           <div className="switch-auth">
             {authMode === "login" ? "Don't have an account yet?" : "Already have an account?"}{" "}

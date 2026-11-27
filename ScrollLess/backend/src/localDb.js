@@ -1,15 +1,17 @@
 import { DatabaseSync } from "node:sqlite";
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_FILE = path.join(__dirname, "..", "scrollless.db");
+const DB_FILE = path.resolve(process.env.SQLITE_DB_PATH || path.join(__dirname, "..", "scrollless.db"));
 
 let dbInstance = null;
 
 export function getLocalDatabase() {
   if (dbInstance) return dbInstance;
 
+  mkdirSync(path.dirname(DB_FILE), { recursive: true });
   dbInstance = new DatabaseSync(DB_FILE);
 
   // Initialize all relational tables according to Schema & DP-900 Relational Standards

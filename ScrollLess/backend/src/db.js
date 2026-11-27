@@ -22,13 +22,11 @@ let pool;
 export async function getPool() {
   if (pool) return pool;
 
-  const hasAzureConfig = Boolean(
-    config.server &&
-    config.database &&
-    config.user &&
-    config.password &&
-    !config.server.includes("your-server")
-  );
+  const azureConfigValues = [config.server, config.database, config.user, config.password];
+  const hasAnyAzureConfig = azureConfigValues.some(Boolean);
+  const hasAzureConfig = azureConfigValues.every(Boolean) &&
+    !config.server.includes("your-server") &&
+    !config.password.includes("your-sql-password");
 
   if (hasAzureConfig) {
     try {
@@ -36,10 +34,17 @@ export async function getPool() {
       console.log("Connected to Azure SQL Database:", config.database);
       return pool;
     } catch (err) {
+      if (process.env.NODE_ENV === "production") {
+        throw new Error(`Failed connecting to configured Azure SQL database: ${err.message}`, { cause: err });
+      }
       console.warn("Failed connecting to Azure SQL. Falling back to local SQLite database:", err.message);
     }
+  } else if (hasAnyAzureConfig && process.env.NODE_ENV === "production") {
+    throw new Error("Azure SQL configuration is incomplete. Set DB_SERVER, DB_DATABASE, DB_USER, and DB_PASSWORD.");
+  } else if (process.env.NODE_ENV === "production" && !process.env.SQLITE_DB_PATH) {
+    throw new Error("Production requires Azure SQL or an explicit persistent SQLITE_DB_PATH.");
   } else {
-    console.log("Azure SQL not configured in backend/.env. Using persistent local SQLite database (scrollless.db).");
+    console.log("Azure SQL not configured. Using persistent local SQLite database.");
   }
 
   pool = getLocalPool();
