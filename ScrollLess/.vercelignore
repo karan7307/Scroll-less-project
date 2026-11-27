@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+backend/scrollless.db
+**/node_modules
+**/dist
+desktop-agent

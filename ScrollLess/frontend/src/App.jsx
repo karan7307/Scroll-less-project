@@ -1,59 +1,590 @@
-import React, { useEffect, useMemo, useState } from "react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, PieChart, Pie, Cell } from "recharts";
-import { Activity, Bell, BookOpen, CheckCircle2, Clock3, Focus, Gauge, LayoutDashboard, LogOut, Play, ShieldCheck, Target, Timer, TrendingUp, LockKeyhole, Mail, UserRound, Eye, EyeOff, Settings2, Sparkles } from "lucide-react";
+import React, { useEffect, useLayoutEffect, useState, useMemo, useCallback } from "react";
+import {
+  Activity,
+  LayoutDashboard,
+  Timer,
+  Target,
+  TrendingUp,
+  Settings2,
+  ShieldCheck,
+  LogOut,
+  Bell,
+  Play,
+  Zap,
+  Sparkles,
+  ChevronRight,
+  UserCheck,
+  Radio
+} from "lucide-react";
 
-const API = import.meta.env.VITE_API_BASE_URL || "http://localhost:4000/api";
-const colors = ["#8b7cff","#36d6b5","#ffb86b","#ff719a","#60a5fa","#a3e635"];
-async function request(path, options={}) {
+import { LandingPage } from "./components/LandingPage.jsx";
+import { ThemeSelector } from "./components/ThemeSelector.jsx";
+import { Dashboard } from "./components/Dashboard.jsx";
+import { UsageDetails } from "./components/UsageDetails.jsx";
+import { FocusMode } from "./components/FocusMode.jsx";
+import { StudyGoals } from "./components/StudyGoals.jsx";
+import { AnalyticsView } from "./components/AnalyticsView.jsx";
+import { ReminderSettings } from "./components/ReminderSettings.jsx";
+import { CloudSecurityCenter } from "./components/CloudSecurityCenter.jsx";
+import { SystemDesignHub } from "./components/SystemDesignHub.jsx";
+import { DbmsHub } from "./components/DbmsHub.jsx";
+import { Dp900Hub } from "./components/Dp900Hub.jsx";
+import { InterventionModal } from "./components/InterventionModal.jsx";
+import { ActivitySimulatorModal } from "./components/ActivitySimulatorModal.jsx";
+import { playChime, playAlert } from "./sound.js";
+
+const API = import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? "http://localhost:4000/api" : "/api");
+const DEMO_FEATURES_ENABLED = import.meta.env.VITE_ENABLE_DEMO_FEATURES === "true" ||
+  (import.meta.env.DEV && import.meta.env.VITE_ENABLE_DEMO_FEATURES !== "false");
+const THEME_STORAGE_KEY = "scrollless_theme";
+const isThemePreference = (value) => ["system", "light", "dark"].includes(value);
+
+async function apiRequest(path, options = {}) {
   const token = localStorage.getItem("scrollless_token");
-  const res = await fetch(`${API}${path}`, { ...options, headers: { "Content-Type":"application/json", ...(token ? {Authorization:`Bearer ${token}`} : {}), ...(options.headers||{}) } });
-  const data = await res.json().catch(()=>({}));
-  if (!res.ok) throw new Error(data.error || "Request failed");
+  const headers = {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {})
+  };
+
+  const res = await fetch(`${API}${path}`, { ...options, headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.error || "Request failed");
+  }
   return data;
 }
-const fmtTime = s => { const n = Math.max(0, Number(s||0)); return `${Math.floor(n/3600)}h ${Math.floor((n%3600)/60)}m`; };
-const fmtMins = s => `${Math.round(Number(s||0)/60)} min`;
 
-function Auth({ onAuth }) {
-  const [mode,setMode] = useState("login"), [name,setName] = useState(""), [email,setEmail] = useState(""), [password,setPassword] = useState(""), [show,setShow] = useState(false), [error,setError] = useState(""), [busy,setBusy] = useState(false);
-  async function submit(e){e.preventDefault();setError("");setBusy(true);try{const data=await request(`/auth/${mode}`,{method:"POST",body:JSON.stringify({name,email,password})});localStorage.setItem("scrollless_token",data.token);onAuth(data.user);}catch(err){setError(err.message)}finally{setBusy(false)}}
-  return <div className="auth-shell"><div className="auth-art"><div className="brand"><span className="brand-mark"><Activity size={21}/></span> ScrollLess</div><div className="art-copy"><span className="eyebrow"><Sparkles size={14}/> YOUR SPACE TO FOCUS</span><h1>Make room for<br/><em>what matters.</em></h1><p>Build a healthier relationship with your screen, one intentional session at a time.</p><div className="orb orb-one"/><div className="orb orb-two"/><div className="quote">“Small steps, focused days.”</div></div></div><div className="auth-panel"><div className="auth-box"><div className="mobile-brand"><span className="brand-mark"><Activity size={20}/></span> ScrollLess</div><span className="eyebrow">WELCOME {mode==="login"?"BACK":"ABOARD"}</span><h2>{mode==="login"?"Sign in to your space":"Create your account"}</h2><p className="muted">Your progress starts with a single focused moment.</p><form onSubmit={submit} className="auth-form">{mode==="register"&&<label>Full name<div className="input-wrap"><UserRound size={17}/><input value={name} onChange={e=>setName(e.target.value)} placeholder="Your name" required/></div></label>}<label>Email address<div className="input-wrap"><Mail size={17}/><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@example.com" required/></div></label><label>Password<div className="input-wrap"><LockKeyhole size={17}/><input type={show?"text":"password"} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required/><button type="button" className="icon-btn" onClick={()=>setShow(!show)}>{show?<EyeOff size={17}/>:<Eye size={17}/>}</button></div></label>{error&&<div className="error">{error}</div>}<button className="primary-btn full" disabled={busy}>{busy?"Please wait…":mode==="login"?"Sign in":"Create account"} <span>→</span></button></form><div className="switch-auth">{mode==="login"?"New to ScrollLess?":"Already have an account?"} <button onClick={()=>{setMode(mode==="login"?"register":"login");setError("")}}>{mode==="login"?"Create account":"Sign in"}</button></div><div className="secure-note"><ShieldCheck size={15}/> Your account data is private to you.</div></div></div></div>
-}
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [page, setPage] = useState("Overview");
+  const [viewLanding, setViewLanding] = useState(false);
+  const [themePreference, setThemePreference] = useState(() => {
+    const savedTheme = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemePreference(savedTheme) ? savedTheme : "system";
+  });
+  const [systemTheme, setSystemTheme] = useState(() =>
+    window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"
+  );
+  const activeTheme = themePreference === "system" ? systemTheme : themePreference;
 
-function App() {
-  const [user,setUser] = useState(null), [page,setPage] = useState("Overview"), [today,setToday] = useState({apps:[],total_seconds:0}), [limits,setLimits] = useState([]), [weekly,setWeekly] = useState({days:[],focus_seconds:0}), [goal,setGoal] = useState({target_minutes:120,completed_minutes:0}), [notices,setNotices] = useState([]), [error,setError] = useState(""), [focus,setFocus] = useState(null), [focusMins,setFocusMins] = useState(25), [remaining,setRemaining] = useState(25*60), [busy,setBusy] = useState(false);
-  useEffect(()=>{const token=localStorage.getItem("scrollless_token");if(!token)return;request("/auth/me").then(setUser).catch(()=>{});},[]);
-  // The MVP token does not need a /me endpoint: restore identity from local token payload when possible.
-  useEffect(()=>{if(!user){const token=localStorage.getItem("scrollless_token");if(token){try{const p=JSON.parse(atob(token.split(".")[1]));setUser({name:p.name||p.email?.split("@")[0]||"there",email:p.email});}catch{}}}},[]);
-  const load = async()=>{try{const [t,l,w,g,n]=await Promise.all([request("/usage/today"),request("/limits"),request("/analytics/weekly"),request("/goals"),request("/notifications")]);setToday(t);setLimits(l);setWeekly(w);setGoal(g);setNotices(n);setError("");}catch(e){setError(e.message)}};
-  useEffect(()=>{if(user)load();},[user]);
-  useEffect(()=>{if(!focus)return;const id=setInterval(()=>setRemaining(s=>{if(s<=1){setFocus(null);return 0;}return s-1;}),1000);return()=>clearInterval(id)},[focus]);
-  const pieData = useMemo(()=>today.apps.map(a=>({name:a.app_name,value:Number(a.seconds)})).filter(a=>a.value>0),[today]);
-  const chartData = useMemo(()=>{const map=new Map(weekly.days.map(d=>[d.day,{day:new Date(d.day+"T12:00:00").toLocaleDateString("en-US",{weekday:"short"}),minutes:Math.round(Number(d.usage_seconds)/60)}]));const arr=[];for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);const key=d.toISOString().slice(0,10);arr.push(map.get(key)||{day:d.toLocaleDateString("en-US",{weekday:"short"}),minutes:0});}return arr;},[weekly]);
-  async function startFocus(){try{const data=await request("/focus/start",{method:"POST",body:JSON.stringify({duration_minutes:focusMins})});setFocus(data);setRemaining(focusMins*60);setPage("Focus Mode");}catch(e){setError(e.message)}}
-  async function endFocus(){try{if(focus?.focus_id)await request("/focus/end",{method:"POST",body:JSON.stringify({focus_id:focus.focus_id})});setFocus(null);load();}catch(e){setError(e.message)}}
-  async function saveLimit(id,value){try{await request(`/limits/${id}`,{method:"PUT",body:JSON.stringify({limit_minutes:Number(value)})});await load()}catch(e){setError(e.message)}}
-  async function saveGoal(value){try{const data=await request("/goals/today",{method:"PUT",body:JSON.stringify({target_minutes:Number(value)})});setGoal(data)}catch(e){setError(e.message)}}
-  function logout(){localStorage.removeItem("scrollless_token");setUser(null);setToday({apps:[],total_seconds:0});}
-  if(!user) return <Auth onAuth={u=>{setUser(u);load()}}/>;
-  const totalMins=Math.round(Number(today.total_seconds)/60), goalPct=Math.min(100,Math.round((Number(goal.completed_minutes||0)/Math.max(1,Number(goal.target_minutes||120)))*100));
-  const nav=[["Overview",LayoutDashboard],["Usage Details",Activity],["Focus Mode",Timer],["Study Goals",Target],["Analytics",TrendingUp],["Reminder Settings",Settings2],["Privacy & Security",ShieldCheck]];
-  return <div className="app-shell"><aside className="sidebar"><div className="brand"><span className="brand-mark"><Activity size={20}/></span> ScrollLess</div><div className="side-label">WORKSPACE</div><nav>{nav.map(([n,Icon])=><button key={n} className={`nav-item ${page===n?"active":""}`} onClick={()=>setPage(n)}><Icon size={18}/><span>{n}</span>{n==="Focus Mode"&&focus&&<i className="live-dot"/>}</button>)}</nav><div className="sidebar-bottom"><div className="side-tip"><div className="tip-icon"><Sparkles size={17}/></div><b>A little reminder</b><p>Progress is built one focused minute at a time.</p><button onClick={()=>{setPage("Focus Mode");if(!focus)startFocus()}}>Start focusing <span>↗</span></button></div><div className="user-card"><div className="avatar">{(user.name||"U").slice(0,1).toUpperCase()}</div><div className="user-meta"><b>{user.name||"ScrollLess user"}</b><small>{user.email}</small></div><button className="icon-btn" title="Sign out" onClick={logout}><LogOut size={17}/></button></div></div></aside>
-  <main className="main"><header className="topbar"><div><span className="crumb">Workspace /</span> <b>{page}</b></div><div className="top-actions"><span className="today-pill"><span className="green-dot"/> All systems ready</span><button className="notification-btn" onClick={()=>setPage("Reminder Settings")}><Bell size={18}/>{notices.length>0&&<i/>}</button><div className="avatar small">{(user.name||"U").slice(0,1).toUpperCase()}</div></div></header>{error&&<div className="error-banner">{error}<button onClick={()=>setError("")}>×</button></div>}
-  {page==="Overview"&&<><section className="welcome-row"><div><div className="eyebrow">YOUR DAILY CHECK-IN</div><h1>Good to see you, {user.name?.split(" ")[0]||"there"} <span className="wave">✦</span></h1><p className="muted">A little more intention can make a big difference.</p></div><button className="primary-btn" onClick={()=>{setPage("Focus Mode");if(!focus)startFocus()}}><Play size={16} fill="currentColor"/> Start a focus session</button></section>
-  <section className="stat-grid"><Stat icon={Clock3} label="Screen time today" value={fmtTime(today.total_seconds)} note={`${totalMins} minutes recorded`} tone="purple"/><Stat icon={Focus} label="Focus time this week" value={fmtTime(weekly.focus_seconds)} note="Across focus sessions" tone="mint"/><Stat icon={Target} label="Daily goal" value={`${goalPct}%`} note={`${goal.completed_minutes||0} of ${goal.target_minutes||120} min`} tone="orange"/><Stat icon={Gauge} label="Apps tracked today" value={today.apps.length} note="From your desktop agent" tone="pink"/></section>
-  <section className="content-grid"><div className="panel chart-panel"><div className="panel-head"><div><h3>Screen-time overview</h3><p>Recorded app usage, last 7 days</p></div><span className="chart-tag"><span className="green-dot"/> Daily</span></div><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData} margin={{top:10,right:8,left:-22,bottom:0}}><defs><linearGradient id="usageFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8b7cff" stopOpacity={0.28}/><stop offset="100%" stopColor="#8b7cff" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 5" vertical={false} stroke="#263047"/><XAxis dataKey="day" tickLine={false} axisLine={false} tick={{fill:"#8f9bb2",fontSize:12}}/><YAxis tickLine={false} axisLine={false} tick={{fill:"#8f9bb2",fontSize:11}}/><Tooltip contentStyle={{background:"#151d31",border:"1px solid #29334b",borderRadius:12,color:"#fff"}} formatter={v=>[`${v} min`,"Screen time"]}/><Area type="monotone" dataKey="minutes" stroke="#9a8cff" strokeWidth={2.5} fill="url(#usageFill)" activeDot={{r:5,fill:"#b5aaff"}}/></AreaChart></ResponsiveContainer></div><div className="chart-footer"><span><i className="legend-dot"/> Screen time</span><span className="muted">Only data collected by the desktop agent is shown.</span></div></div>
-  <div className="panel apps-panel"><div className="panel-head"><div><h3>Where your time goes</h3><p>Today's top applications</p></div><button className="text-btn" onClick={()=>setPage("Usage Details")}>Details ↗</button></div>{pieData.length?<><div className="donut-wrap"><ResponsiveContainer width="100%" height="100%"><PieChart><Pie data={pieData.slice(0,6)} dataKey="value" nameKey="name" innerRadius={65} outerRadius={91} paddingAngle={4} stroke="none">{pieData.slice(0,6).map((d,i)=><Cell key={d.name} fill={colors[i%colors.length]}/>)}</Pie><Tooltip formatter={v=>[fmtMins(v), "Usage"]}/></PieChart></ResponsiveContainer><div className="donut-center"><b>{fmtTime(today.total_seconds)}</b><span>Total today</span></div></div><div className="legend-list">{pieData.slice(0,4).map((a,i)=><div key={a.name}><span><i style={{background:colors[i%colors.length]}}/>{a.name}</span><b>{fmtMins(a.value)}</b></div>)}</div></>:<div className="empty-state"><Activity size={25}/><b>No usage data yet</b><span>Start the desktop agent to record app time.</span></div>}</div></section>
-  <section className="content-grid lower-grid"><div className="panel"><div className="panel-head"><div><h3>Today's study goal</h3><p>Keep a little promise to yourself</p></div><BookOpen size={20} className="subtle-icon"/></div><div className="goal-big"><b>{goal.completed_minutes||0}<small> min</small></b><span>of {goal.target_minutes||120} minutes</span></div><div className="progress"><span style={{width:`${goalPct}%`}}/></div><div className="goal-bottom"><span>{goalPct>=100?"Goal completed — great work!":`${Math.max(0,(goal.target_minutes||120)-(goal.completed_minutes||0))} minutes to go`}</span><button className="text-btn" onClick={()=>setPage("Study Goals")}>Edit goal ↗</button></div></div><div className="panel reminder-panel"><div className="reminder-icon"><Sparkles size={19}/></div><div><h3>Make your next minute count</h3><p>Try a short focus session. You can start small and build from there.</p><button className="secondary-btn" onClick={()=>{setPage("Focus Mode");if(!focus)startFocus()}}>Start a 25-minute focus <span>→</span></button></div></div></section></>}
-  {page==="Usage Details"&&<><PageTitle title="Usage details" subtitle="A clear view of the apps using your time."/><div className="panel table-panel"><div className="panel-head"><div><h3>Today's applications</h3><p>{today.apps.length} applications recorded</p></div><span className="chart-tag">Total: {fmtTime(today.total_seconds)}</span></div>{today.apps.length?<div className="usage-table"><div className="table-row table-head"><span>APPLICATION</span><span>CATEGORY</span><span>TIME USED</span><span>SHARE</span></div>{today.apps.map((a,i)=><div className="table-row" key={a.app_id}><span className="app-name"><i style={{background:colors[i%colors.length]}}/>{a.app_name}</span><span><span className="category-pill">{a.category}</span></span><b>{fmtTime(a.seconds)}</b><div className="mini-progress"><span style={{width:`${today.total_seconds?Number(a.seconds)/today.total_seconds*100:0}%`,background:colors[i%colors.length]}}/></div></div>)}</div>:<Empty text="No app usage recorded yet. Start the desktop agent and check back here."/>}</div></>}
-  {page==="Focus Mode"&&<><PageTitle title="Focus mode" subtitle="Give one task your undivided attention."/><div className="focus-layout"><div className="panel focus-card"><div className="focus-orb"><div className="focus-ring"><span>{String(Math.floor(remaining/60)).padStart(2,"0")}:{String(remaining%60).padStart(2,"0")}</span><small>{focus?"SESSION IN PROGRESS":"READY WHEN YOU ARE"}</small></div></div><h2>{focus?"Stay with the moment":"Ready to focus?"}</h2><p className="muted">{focus?"Every minute you give this task is a step forward.":"Choose a duration, put distractions aside, and begin."}</p>{!focus?<><div className="duration-picker">{[15,25,45,60].map(m=><button key={m} className={focusMins===m?"selected":""} onClick={()=>{setFocusMins(m);setRemaining(m*60)}}>{m}<small>min</small></button>)}</div><button className="primary-btn" onClick={startFocus}><Play size={16} fill="currentColor"/> Begin focus session</button></>:<button className="secondary-btn" onClick={endFocus}>End session</button>}</div><div className="panel focus-tips"><span className="eyebrow">A GENTLE RESET</span><h3>Make focus feel easier</h3>{["Choose one task to work on.","Put your phone out of reach if you can.","Take a short break when your session ends."].map((t,i)=><div className="tip-row" key={t}><span>{i+1}</span>{t}</div>)}<div className="privacy-note"><ShieldCheck size={17}/><span>Focus sessions are saved to your account so you can review your progress.</span></div></div></div></>}
-  {page==="Study Goals"&&<><PageTitle title="Study goals" subtitle="Set a realistic target for today's focused work."/><div className="panel goal-settings"><div className="goal-setting-icon"><Target size={24}/></div><h2>Your daily study target</h2><p className="muted">Choose a target that fits your day. You can change it any time.</p><div className="goal-options">{[60,120,180,240].map(m=><button key={m} className={Number(goal.target_minutes)===m?"selected":""} onClick={()=>saveGoal(m)}>{m/60}<small> {m<120?"hour":"hours"}</small></button>)}</div><label className="custom-label">Or set a custom target (minutes)<div className="inline-input"><input type="number" min="1" max="1440" defaultValue={goal.target_minutes||120} id="customGoal"/><button className="primary-btn" onClick={()=>saveGoal(document.getElementById("customGoal").value)}>Save target</button></div></label><div className="progress wide"><span style={{width:`${goalPct}%`}}/></div><div className="goal-bottom"><span>{goal.completed_minutes||0} minutes completed</span><b>{goalPct}%</b></div><p className="small-note">MVP note: target minutes are configurable; completed study minutes are not automatically inferred from app usage yet.</p></div></>}
-  {page==="Analytics"&&<><PageTitle title="Your analytics" subtitle="Understand the patterns in your digital day."/><section className="stat-grid"><Stat icon={Clock3} label="Screen time, 7 days" value={fmtTime(weekly.days.reduce((s,d)=>s+Number(d.usage_seconds),0))} note="Recorded app usage" tone="purple"/><Stat icon={Focus} label="Focus time, 7 days" value={fmtTime(weekly.focus_seconds)} note="Saved focus sessions" tone="mint"/><Stat icon={Activity} label="Daily average" value={fmtTime(weekly.days.length?weekly.days.reduce((s,d)=>s+Number(d.usage_seconds),0)/weekly.days.length:0)} note="Based on days with data" tone="orange"/><Stat icon={TrendingUp} label="Usage records" value={today.apps.length} note="Apps seen today" tone="pink"/></section><div className="panel chart-panel analytics-chart"><div className="panel-head"><div><h3>Weekly usage trend</h3><p>Minutes per day from tracked application sessions</p></div></div><div className="chart-wrap"><ResponsiveContainer width="100%" height="100%"><AreaChart data={chartData}><CartesianGrid strokeDasharray="3 5" vertical={false} stroke="#263047"/><XAxis dataKey="day" tickLine={false} axisLine={false} tick={{fill:"#8f9bb2",fontSize:12}}/><YAxis tickLine={false} axisLine={false} tick={{fill:"#8f9bb2",fontSize:11}}/><Tooltip contentStyle={{background:"#151d31",border:"1px solid #29334b",borderRadius:12,color:"#fff"}}/><Area type="monotone" dataKey="minutes" stroke="#36d6b5" fill="#36d6b5" fillOpacity={0.12}/></AreaChart></ResponsiveContainer></div></div></>}
-  {page==="Reminder Settings"&&<><PageTitle title="Reminder settings" subtitle="Set gentle limits for the applications that distract you."/><div className="panel table-panel"><div className="panel-head"><div><h3>Application time limits</h3><p>Limits are daily thresholds in minutes. Default is 60 minutes.</p></div><Bell size={20} className="subtle-icon"/></div><div className="limits-list">{limits.map((a,i)=><div className="limit-row" key={a.app_id}><div className="app-avatar" style={{color:colors[i%colors.length],background:`${colors[i%colors.length]}1c`}}>{a.app_name.slice(0,1)}</div><div className="limit-name"><b>{a.app_name}</b><small>{a.category}</small></div><label className="limit-input"><input type="number" min="1" max="1440" defaultValue={a.limit_minutes} id={`limit-${a.app_id}`}/><span>min / day</span></label><button className="secondary-btn compact" onClick={()=>saveLimit(a.app_id,document.getElementById(`limit-${a.app_id}`).value)}>Save</button></div>)}</div></div><div className="panel notices-panel"><h3>Recent reminders</h3>{notices.length?notices.map(n=><div className="notice-row" key={n.notification_id}><Bell size={16}/><div><b>{n.message}</b><small>{new Date(n.created_at).toLocaleString()}</small></div></div>):<Empty text="No reminders yet. A reminder is recorded when tracked usage crosses a configured limit."/>}</div></>}
-  {page==="Privacy & Security"&&<><PageTitle title="Privacy & security" subtitle="Understand what ScrollLess collects and how it is used."/><div className="privacy-grid"><div className="panel privacy-card"><ShieldCheck size={24}/><h3>Data minimization</h3><p>The desktop agent sends app names, broad category labels, timestamps and durations. It does not collect keystrokes or screenshots.</p></div><div className="panel privacy-card"><LockKeyhole size={24}/><h3>Account security</h3><p>Passwords are hashed with bcrypt and protected routes use signed JWT tokens. Keep your account credentials private.</p></div><div className="panel privacy-card"><Eye size={24}/><h3>Transparent tracking</h3><p>Run the desktop tracker only when you consent to tracking. App/window names may reveal personal information.</p></div><div className="panel privacy-card"><CheckCircle2 size={24}/><h3>Your control</h3><p>Sign out to clear the locally stored session token. Full data export and account deletion are not implemented in this MVP.</p></div></div></>}
-  <footer className="footer"><span>© 2026 ScrollLess</span><span><ShieldCheck size={14}/> Designed for intentional digital wellbeing</span><button onClick={load}>Refresh data ↻</button></footer></main></div>
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+    const updateSystemTheme = (event) => setSystemTheme(event.matches ? "dark" : "light");
+    mediaQuery.addEventListener("change", updateSystemTheme);
+    return () => mediaQuery.removeEventListener("change", updateSystemTheme);
+  }, []);
+
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = activeTheme;
+    document.documentElement.style.colorScheme = activeTheme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute(
+      "content",
+      activeTheme === "dark" ? "#070a12" : "#f5f7fb"
+    );
+    localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+  }, [activeTheme, themePreference]);
+
+  // Core Data States
+  const [today, setToday] = useState({ apps: [], total_seconds: 0 });
+  const [limits, setLimits] = useState([]);
+  const [weekly, setWeekly] = useState({ days: [], focus_seconds: 0 });
+  const [goal, setGoal] = useState({ target_minutes: 120, completed_minutes: 0, goal_date: "" });
+  const [notices, setNotices] = useState([]);
+  const [auditLogs, setAuditLogs] = useState([]);
+  const [errorBanner, setErrorBanner] = useState("");
+
+  // Focus Timer States
+  const [focus, setFocus] = useState(null);
+  const [focusMins, setFocusMins] = useState(25);
+  const [remaining, setRemaining] = useState(25 * 60);
+
+  // Modals
+  const [activeIntervention, setActiveIntervention] = useState(null);
+  const [simulatorOpen, setSimulatorOpen] = useState(false);
+
+  // Restore authenticated session
+  useEffect(() => {
+    const token = localStorage.getItem("scrollless_token");
+    if (!token) return;
+
+    // Load profile
+    apiRequest("/auth/me")
+      .then((data) => {
+        setUser(data);
+      })
+      .catch(() => {
+        // Fallback: decode JWT payload
+        try {
+          const payload = JSON.parse(atob(token.split(".")[1]));
+          setUser({
+            id: payload.userId,
+            name: payload.name || payload.email?.split("@")[0] || "Scholar",
+            email: payload.email,
+            role: payload.role || "student"
+          });
+        } catch {
+          localStorage.removeItem("scrollless_token");
+        }
+      });
+  }, []);
+
+  // Load all user data
+  const loadData = useCallback(async () => {
+    try {
+      const [t, l, w, g, n, a] = await Promise.all([
+        apiRequest("/usage/today"),
+        apiRequest("/limits"),
+        apiRequest("/analytics/weekly"),
+        apiRequest("/goals"),
+        apiRequest("/notifications"),
+        apiRequest("/audit-logs").catch(() => [])
+      ]);
+
+      setToday(t);
+      setLimits(l);
+      setWeekly(w);
+      setGoal(g);
+      setNotices(n);
+      setAuditLogs(a);
+      setErrorBanner("");
+    } catch (err) {
+      console.warn("Failed loading telemetry:", err);
+      setErrorBanner(err.message);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (user) {
+      loadData();
+    }
+  }, [user, loadData]);
+
+  // Focus timer countdown effect
+  useEffect(() => {
+    if (!focus) return;
+    const intervalId = setInterval(() => {
+      setRemaining((prev) => {
+        if (prev <= 1) {
+          clearInterval(intervalId);
+          playChime();
+          // Complete focus session
+          if (focus?.focus_id) {
+            apiRequest("/focus/end", {
+              method: "POST",
+              body: JSON.stringify({ focus_id: focus.focus_id })
+            }).then(() => loadData());
+          }
+          setFocus(null);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+
+    return () => clearInterval(intervalId);
+  }, [focus, loadData]);
+
+  // Authentication Handlers
+  const handleAuth = async (mode, credentials) => {
+    const data = await apiRequest(`/auth/${mode}`, {
+      method: "POST",
+      body: JSON.stringify(credentials)
+    });
+    localStorage.setItem("scrollless_token", data.token);
+    setUser(data.user);
+    setViewLanding(false);
+    loadData();
+  };
+
+  const handleDemoLogin = async () => {
+    try {
+      const data = await apiRequest("/auth/demo", { method: "POST" });
+      localStorage.setItem("scrollless_token", data.token);
+      setUser(data.user);
+      setViewLanding(false);
+      loadData();
+    } catch (err) {
+      setErrorBanner("Demo login failed: " + err.message);
+    }
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem("scrollless_token");
+    setUser(null);
+    setToday({ apps: [], total_seconds: 0 });
+    setLimits([]);
+    setWeekly({ days: [], focus_seconds: 0 });
+    setFocus(null);
+    setPage("Overview");
+  };
+
+  // RBAC Role Switcher
+  const handleSwitchRole = async (newRole) => {
+    const res = await apiRequest("/auth/role", {
+      method: "PUT",
+      body: JSON.stringify({ role: newRole })
+    });
+    if (res.token) {
+      localStorage.setItem("scrollless_token", res.token);
+    }
+    setUser((prev) => ({ ...prev, role: newRole }));
+    loadData();
+  };
+
+  // Focus Session Controls
+  const handleStartFocus = async (minsOverride) => {
+    const duration = minsOverride || focusMins;
+    try {
+      const data = await apiRequest("/focus/start", {
+        method: "POST",
+        body: JSON.stringify({ duration_minutes: duration })
+      });
+      setFocus(data);
+      setRemaining(duration * 60);
+      setPage("Focus Mode");
+      setActiveIntervention(null);
+    } catch (err) {
+      setErrorBanner(err.message);
+    }
+  };
+
+  const handleEndFocus = async () => {
+    try {
+      if (focus?.focus_id) {
+        await apiRequest("/focus/end", {
+          method: "POST",
+          body: JSON.stringify({ focus_id: focus.focus_id })
+        });
+      }
+      playChime();
+      setFocus(null);
+      loadData();
+    } catch (err) {
+      setErrorBanner(err.message);
+    }
+  };
+
+  // Limits & Goals Handlers
+  const handleSaveLimit = async (appId, limitMinutes) => {
+    await apiRequest(`/limits/${appId}`, {
+      method: "PUT",
+      body: JSON.stringify({ limit_minutes: limitMinutes })
+    });
+    await loadData();
+  };
+
+  const handleSaveGoal = async (targetMinutes) => {
+    const res = await apiRequest("/goals/today", {
+      method: "PUT",
+      body: JSON.stringify({ target_minutes: targetMinutes })
+    });
+    setGoal(res);
+  };
+
+  const handleClearNotifications = async () => {
+    await apiRequest("/notifications", { method: "DELETE" });
+    setNotices([]);
+  };
+
+  // Simulator Handler
+  const handleSimulateActivity = async (payload) => {
+    const res = await apiRequest("/usage/simulate", {
+      method: "POST",
+      body: JSON.stringify(payload)
+    });
+
+    await loadData();
+
+    if (res.exceeded && res.intervention) {
+      playAlert();
+      setActiveIntervention(res.intervention);
+    }
+    return res;
+  };
+
+  // GDPR Data Export (JSON Download)
+  const handleExportData = async () => {
+    const data = await apiRequest("/export/data");
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `scrollless-gdpr-archive-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  };
+
+  // GDPR Account Deletion
+  const handleDeleteAccount = async () => {
+    await apiRequest("/user/account", { method: "DELETE" });
+    handleLogout();
+  };
+
+  // Test Smart Alert Trigger
+  const handleTriggerTestAlert = () => {
+    setActiveIntervention({
+      app: "YouTube",
+      message: "You have spent 65 minutes on YouTube today (Limit: 45m). Ready for a 25-minute focus session?"
+    });
+  };
+
+  // Navigation Items
+  const navigationItems = [
+    { name: "Overview", icon: LayoutDashboard, category: "WORKSPACE" },
+    { name: "Usage Details", icon: Activity, category: "WORKSPACE" },
+    { name: "Focus Mode", icon: Timer, category: "WORKSPACE", hasActive: Boolean(focus) },
+    { name: "Study Goals", icon: Target, category: "WORKSPACE" },
+    { name: "Analytics", icon: TrendingUp, category: "WORKSPACE" },
+    { name: "Reminder Settings", icon: Settings2, category: "WORKSPACE" }
+  ];
+
+  // If not logged in or landing mode requested, show LandingPage
+  if (!user || viewLanding) {
+    return (
+      <LandingPage
+        onAuth={handleAuth}
+        onDemoLogin={handleDemoLogin}
+        demoEnabled={DEMO_FEATURES_ENABLED}
+        themePreference={themePreference}
+        onThemeChange={setThemePreference}
+      />
+    );
+  }
+
+  return (
+    <div className="app-shell">
+      {/* Sidebar Navigation */}
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="brand-mark">
+            <Activity size={20} />
+          </span>
+          <div className="brand-title-wrap">
+            <span className="brand-name">ScrollLess</span>
+            <small className="brand-subtitle">v2.0 Enterprise Cloud</small>
+          </div>
+        </div>
+
+        {/* User Role Badge */}
+        <div className="user-role-strip">
+          <span className="role-tag-pill">
+            <UserCheck size={12} /> Role: {user.role?.toUpperCase() || "STUDENT"}
+          </span>
+        </div>
+
+        <nav className="side-nav">
+          <div className="nav-group-label">WORKSPACE</div>
+          {navigationItems
+            .filter((n) => n.category === "WORKSPACE")
+            .map(({ name, icon: Icon, hasActive }) => (
+              <button
+                key={name}
+                className={`nav-item ${page === name ? "active" : ""}`}
+                onClick={() => setPage(name)}
+              >
+                <Icon size={17} />
+                <span>{name}</span>
+                {hasActive && <i className="live-pulse-dot" />}
+              </button>
+            ))}
+
+        </nav>
+
+        {/* Sidebar Bottom Cards */}
+        <div className="sidebar-bottom">
+          <div className="side-sim-card">
+            <div className="sim-card-header">
+              <Zap size={15} className="text-cyan" />
+              <strong>Quick Simulator</strong>
+            </div>
+            <p>Inject real-time sessions to test triggers &amp; Azure SQL.</p>
+            <button className="primary-btn compact full-width" onClick={() => setSimulatorOpen(true)}>
+              Launch Simulator
+            </button>
+          </div>
+
+          <div className="user-profile-card">
+            <div className="avatar-circle">
+              {(user.name || "U").slice(0, 1).toUpperCase()}
+            </div>
+            <div className="user-text-meta">
+              <strong>{user.name || "Scholar"}</strong>
+              <small>{user.email}</small>
+            </div>
+            <button className="icon-btn" title="Sign out" onClick={handleLogout}>
+              <LogOut size={16} />
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Workspace Area */}
+      <main className="main-viewport">
+        {/* Top Navbar */}
+        <header className="topbar-modern">
+          <div className="breadcrumbs">
+            <span className="crumb-root">ScrollLess /</span>
+            <strong className="crumb-active">{page}</strong>
+          </div>
+
+          <div className="topbar-actions">
+            <button
+              className="action-pill-btn"
+              onClick={() => setSimulatorOpen(true)}
+              title="Open Desktop Simulator"
+            >
+              <Zap size={14} className="text-cyan" /> Simulator
+            </button>
+
+            <ThemeSelector value={themePreference} onChange={setThemePreference} />
+
+            <span className="system-status-indicator">
+              <span className="green-dot" /> Azure SQL &amp; Security Active
+            </span>
+
+            <button
+              className="notif-bell-btn"
+              onClick={() => setPage("Reminder Settings")}
+              title="Notifications"
+            >
+              <Bell size={17} />
+              {notices.length > 0 && <span className="notif-badge-dot" />}
+            </button>
+
+            <button
+              className="landing-toggle-btn"
+              onClick={() => setViewLanding(true)}
+              title="View Public Showcase"
+            >
+              Public Landing ↗
+            </button>
+
+            <div className="avatar-small">
+              {(user.name || "U").slice(0, 1).toUpperCase()}
+            </div>
+          </div>
+        </header>
+
+        {/* Error Notification Bar */}
+        {errorBanner && (
+          <div className="error-banner">
+            <span>{errorBanner}</span>
+            <button onClick={() => setErrorBanner("")}>×</button>
+          </div>
+        )}
+
+        {/* View Routing */}
+        {page === "Overview" && (
+          <Dashboard
+            user={user}
+            today={today}
+            weekly={weekly}
+            goal={goal}
+            limits={limits}
+            focus={focus}
+            onStartFocus={() => handleStartFocus(25)}
+            onNavigate={setPage}
+            onOpenSimulator={() => setSimulatorOpen(true)}
+          />
+        )}
+
+        {page === "Usage Details" && (
+          <UsageDetails
+            today={today}
+            limits={limits}
+            onOpenSimulator={() => setSimulatorOpen(true)}
+          />
+        )}
+
+        {page === "Focus Mode" && (
+          <FocusMode
+            focus={focus}
+            remaining={remaining}
+            focusMins={focusMins}
+            setFocusMins={setFocusMins}
+            onStartFocus={() => handleStartFocus()}
+            onEndFocus={handleEndFocus}
+          />
+        )}
+
+        {page === "Study Goals" && (
+          <StudyGoals
+            goal={goal}
+            onSaveGoal={handleSaveGoal}
+          />
+        )}
+
+        {page === "Analytics" && (
+          <AnalyticsView
+            weekly={weekly}
+            today={today}
+          />
+        )}
+
+        {page === "Reminder Settings" && (
+          <ReminderSettings
+            limits={limits}
+            notices={notices}
+            onSaveLimit={handleSaveLimit}
+            onClearNotifications={handleClearNotifications}
+            onTriggerTestAlert={handleTriggerTestAlert}
+          />
+        )}
+
+        {page === "Cloud Security" && (
+          <CloudSecurityCenter
+            user={user}
+            auditLogs={auditLogs}
+            onSwitchRole={handleSwitchRole}
+            allowRoleSwitch={DEMO_FEATURES_ENABLED}
+            onExportData={handleExportData}
+            onDeleteAccount={handleDeleteAccount}
+            onRefreshLogs={loadData}
+          />
+        )}
+
+        {page === "System Design" && (
+          <SystemDesignHub />
+        )}
+
+        {page === "Database (DBMS)" && (
+          <DbmsHub enableQueryConsole={DEMO_FEATURES_ENABLED} />
+        )}
+
+        {page === "Azure DP-900" && (
+          <Dp900Hub />
+        )}
+
+        {/* Footer */}
+        <footer className="app-footer">
+          <span>© 2026 ScrollLess Smart Screen-Time System</span>
+          <span className="footer-spec">
+            <ShieldCheck size={14} className="text-emerald" /> Cloud Security • 3NF RDBMS • Azure DP-900 Architecture
+          </span>
+          <button className="refresh-link" onClick={loadData}>
+            Sync Database ↻
+          </button>
+        </footer>
+      </main>
+
+      {/* Procrastination Soft Intervention Modal */}
+      <InterventionModal
+        intervention={activeIntervention}
+        onStartFocus={() => handleStartFocus(25)}
+        onRemindLater={() => setActiveIntervention(null)}
+        onDismiss={() => setActiveIntervention(null)}
+      />
+
+      {/* Interactive Activity Simulator Modal */}
+      <ActivitySimulatorModal
+        isOpen={simulatorOpen}
+        onClose={() => setSimulatorOpen(false)}
+        onSimulate={handleSimulateActivity}
+        apps={today.apps}
+      />
+    </div>
+  );
 }
-function Stat({icon:Icon,label,value,note,tone}){return <div className="stat-card"><div className={`stat-icon ${tone}`}><Icon size={19}/></div><span className="stat-label">{label}</span><strong>{value}</strong><small>{note}</small></div>}
-function PageTitle({title,subtitle}){return <section className="page-title"><div><div className="eyebrow">SCROLLLESS WORKSPACE</div><h1>{title}</h1><p className="muted">{subtitle}</p></div></section>}
-function Empty({text}){return <div className="empty-state"><Activity size={25}/><span>{text}</span></div>}
-export default App;
